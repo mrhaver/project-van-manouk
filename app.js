@@ -11,10 +11,12 @@ const SOORTEN = [
 const MATEN = ['44', '50', '56', '62', '68', '74', '80', '86', '92', '98', '104', '110',
   '116', '122', '128', '134', '140', '146', '152'];
 const SEIZOENEN = [['zomer', 'Zomer'], ['winter', 'Winter'], ['jaar', 'Hele jaar']];
+const ALLES = 'alles'; // "kast" die alle kasten samen laat zien
 
 const soortInfo = id => SOORTEN.find(s => s[0] === id) || ['overig', id, '📦'];
 const seizoenNaam = id => (SEIZOENEN.find(s => s[0] === id) || [, id])[1];
 const maatSort = (a, b) => (parseFloat(a) || 9999) - (parseFloat(b) || 9999) || String(a).localeCompare(b);
+const stuks = n => `${n} ${n === 1 ? 'stuk' : 'stuks'}`;
 
 /* ---------- Opslag (IndexedDB) ---------- */
 const DB_NAME = 'zolderkast';
@@ -36,8 +38,7 @@ async function tx(store, mode, fn) {
   const d = await db();
   return new Promise((resolve, reject) => {
     const t = d.transaction(store, mode);
-    const s = t.objectStore(store);
-    const r = fn(s);
+    const r = fn(t.objectStore(store));
     t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
     t.onerror = () => reject(t.error);
   });
@@ -50,27 +51,63 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 /* ---------- Status ---------- */
 const state = {
   items: [], kasten: [],
-  filter: { kast: '', maat: '', seizoen: '', soort: '', q: '' },
+  kast: null,          // open kast: id, ALLES, of null (startscherm)
+  filter: { maat: '', seizoen: '', soort: '', q: '' },
   editing: null,       // item dat bewerkt wordt (of null bij nieuw)
   draft: null,         // formulierwaarden
-  lastChoices: {},     // onthoudt maat/kast/seizoen voor snel invoeren
+  lastChoices: {},     // onthoudt maat/seizoen voor snel invoeren
 };
 const $ = sel => document.querySelector(sel);
 let objectUrls = [];
 
 async function load() {
   [state.items, state.kasten] = await Promise.all([getAll('items'), getAll('kasten')]);
-  state.kasten.sort((a, b) => a.naam.localeCompare(b.naam));
+  // Een kast is verplicht: zet oude items zonder kast in een kast "Zonder kast".
+  const los = state.items.filter(i => !i.kastId || !state.kasten.some(k => k.id === i.kastId));
+  if (los.length) {
+    const k = { id: uid(), naam: 'Zonder kast' };
+    await put('kasten', k); state.kasten.push(k);
+    for (const i of los) { i.kastId = k.id; await put('items', i); }
+  }
+  state.kasten.sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
   try { state.lastChoices = JSON.parse(localStorage.getItem('lastChoices') || '{}'); } catch { }
-  render();
+  route();
 }
+
+/* ---------- Navigatie ---------- */
+// Startscherm = geen hash, een kast = #k-<id>, alles samen = #alles.
+// Zo werkt de terug-knop van de telefoon ook.
+function go(kast) {
+  const hash = kast === ALLES ? '#alles' : kast ? '#k-' + kast : '';
+  if (location.hash !== hash) location.hash = hash; else route();
+  if (!kast) history.replaceState(null, '', location.pathname);
+}
+function route() {
+  const h = location.hash.slice(1);
+  let kast = h === 'alles' ? ALLES : h.startsWith('k-') ? h.slice(2) : null;
+  if (kast && kast !== ALLES && !state.kasten.some(k => k.id === kast)) kast = null;
+  if (kast !== state.kast) state.filter = { maat: '', seizoen: '', soort: '', q: '' };
+  state.kast = kast;
+  if (kast && kast !== ALLES) localStorage.setItem('laatsteKast', kast);
+  $('#f-search').value = state.filter.q;
+  render();
+  window.scrollTo(0, 0);
+}
+const kastNaam = id => id === ALLES ? 'Alle kasten' : (state.kasten.find(k => k.id === id) || {}).naam || '';
 
 /* ---------- Weergave ---------- */
 function render() {
+  const home = !state.kast;
+  $('#view-home').classList.toggle('active', home);
+  $('#view-kast').classList.toggle('active', !home);
+  $('#head-home').hidden = !home;
+  $('#head-kast').hidden = home;
+  document.title = home ? 'Kasten' : kastNaam(state.kast);
+  if (home) return renderHome();
+  $('#kast-title').textContent = kastNaam(state.kast);
   renderFilters();
   renderSummary();
   renderGrid();
-  renderKasten();
 }
 
 function opt(value, label, selected) {
@@ -79,23 +116,24 @@ function opt(value, label, selected) {
   return o;
 }
 
+function inKast() {
+  return state.kast === ALLES ? state.items : state.items.filter(i => i.kastId === state.kast);
+}
+
 function renderFilters() {
   const f = state.filter;
-  const maten = [...new Set([...state.items.map(i => i.maat)])].sort(maatSort);
-  const fill = (el, allLabel, options, cur) => {
+  const maten = [...new Set(inKast().map(i => i.maat))].sort(maatSort);
+  const fill = (el, allLabel, options, cur) =>
     el.replaceChildren(opt('', allLabel, cur), ...options.map(([v, l]) => opt(v, l, cur)));
-  };
-  fill($('#f-kast'), 'Alle kasten', [...state.kasten.map(k => [k.id, k.naam]), ['-', 'Zonder kast']], f.kast);
-  fill($('#f-maat'), 'Alle maten', maten.map(m => [m, 'Maat ' + m]), f.maat);
-  fill($('#f-seizoen'), 'Elk seizoen', SEIZOENEN, f.seizoen);
-  fill($('#f-soort'), 'Alle soorten', SOORTEN.map(([v, l]) => [v, l]), f.soort);
+  fill($('#f-maat'), 'Maat', maten.map(m => [m, 'Maat ' + m]), f.maat);
+  fill($('#f-seizoen'), 'Seizoen', SEIZOENEN, f.seizoen);
+  fill($('#f-soort'), 'Soort', SOORTEN.map(([v, l]) => [v, l]), f.soort);
 }
 
 function filtered({ ignoreMaat = false } = {}) {
   const f = state.filter;
   const q = f.q.trim().toLowerCase();
-  return state.items.filter(i =>
-    (!f.kast || (f.kast === '-' ? !i.kastId : i.kastId === f.kast)) &&
+  return inKast().filter(i =>
     (ignoreMaat || !f.maat || i.maat === f.maat) &&
     // "Hele jaar" telt mee bij zowel zomer als winter
     (!f.seizoen || i.seizoen === f.seizoen || (i.seizoen === 'jaar' && f.seizoen !== 'jaar')) &&
@@ -111,12 +149,11 @@ function renderSummary() {
     m.total += i.aantal;
     m.soorten[i.soort] = (m.soorten[i.soort] || 0) + i.aantal;
   }
-  const el = $('#summary');
-  el.replaceChildren(...Object.keys(byMaat).sort(maatSort).map(maat => {
+  $('#summary').replaceChildren(...Object.keys(byMaat).sort(maatSort).map(maat => {
     const m = byMaat[maat];
     const card = document.createElement('div');
     card.className = 'sum-card' + (state.filter.maat === maat ? ' selected' : '');
-    card.innerHTML = `<div class="sum-head"><strong>Maat ${esc(maat)}</strong><span>${m.total} ${m.total === 1 ? "stuk" : "stuks"}</span></div>
+    card.innerHTML = `<div class="sum-head"><strong>Maat ${esc(maat)}</strong><span>${stuks(m.total)}</span></div>
       <div class="sum-items">${Object.entries(m.soorten).sort((a, b) => b[1] - a[1])
         .map(([s, n]) => `<span class="pill">${n} × ${esc(soortInfo(s)[1].toLowerCase())}</span>`).join('')}</div>`;
     card.onclick = () => { state.filter.maat = state.filter.maat === maat ? '' : maat; render(); };
@@ -127,7 +164,7 @@ function renderSummary() {
 function renderGrid() {
   objectUrls.forEach(URL.revokeObjectURL); objectUrls = [];
   const items = filtered().sort((a, b) => maatSort(a.maat, b.maat) || b.createdAt - a.createdAt);
-  const kastNaam = Object.fromEntries(state.kasten.map(k => [k.id, k.naam]));
+  const toonKast = state.kast === ALLES;
   $('#empty').hidden = items.length > 0;
   $('#grid').replaceChildren(...items.map(i => {
     const [, naam, emoji] = soortInfo(i.soort);
@@ -139,7 +176,7 @@ function renderGrid() {
       <div class="meta"><b>${esc(naam)} · ${esc(i.maat)}</b>
         <div class="tags">
           ${i.seizoen ? `<span class="tag ${i.seizoen}">${seizoenNaam(i.seizoen)}</span>` : ''}
-          ${i.kastId && kastNaam[i.kastId] ? `<span class="tag">${esc(kastNaam[i.kastId])}</span>` : ''}
+          ${toonKast ? `<span class="tag">${esc(kastNaam(i.kastId))}</span>` : ''}
           ${(i.labels || []).map(l => `<span class="tag">#${esc(l)}</span>`).join('')}
         </div></div>`;
     card.onclick = () => openItem(i);
@@ -147,28 +184,58 @@ function renderGrid() {
   }));
 }
 
-function renderKasten() {
-  const counts = {};
-  for (const i of state.items) counts[i.kastId] = (counts[i.kastId] || 0) + i.aantal;
-  $('#kast-list').replaceChildren(...state.kasten.map(k => {
+function kastStats(items) {
+  const n = items.reduce((s, i) => s + i.aantal, 0);
+  const maten = [...new Set(items.map(i => i.maat))].sort(maatSort);
+  return n ? `${stuks(n)} · maat ${maten.join(', ')}` : 'Leeg';
+}
+
+function renderHome() {
+  $('#home-empty').hidden = state.kasten.length > 0;
+  const rows = state.kasten.map(k => {
     const li = document.createElement('li');
-    li.innerHTML = `<span class="name">${esc(k.naam)}</span><span class="n">${counts[k.id] || 0} ${(counts[k.id] || 0) === 1 ? "stuk" : "stuks"}</span>`;
-    const bekijk = btn('Bekijk', 'secondary', () => { state.filter.kast = k.id; state.filter.maat = ''; showView('overview'); render(); });
+    const open = btn('', 'open', () => go(k.id));
+    open.innerHTML = `<b>${esc(k.naam)}</b><span>${esc(kastStats(state.items.filter(i => i.kastId === k.id)))}</span>`;
     const hernoem = btn('✎', 'ghost', async () => {
       const naam = prompt('Nieuwe naam', k.naam);
       if (naam?.trim()) { k.naam = naam.trim(); await put('kasten', k); load(); }
     });
+    hernoem.setAttribute('aria-label', 'Naam wijzigen');
     const weg = btn('🗑', 'ghost', async () => {
-      const n = counts[k.id] || 0;
-      if (!confirm(n ? `"${k.naam}" verwijderen? De ${n} stuks erin blijven bewaard, maar zonder kast.` : `"${k.naam}" verwijderen?`)) return;
-      for (const i of state.items.filter(i => i.kastId === k.id)) { i.kastId = ''; await put('items', i); }
+      const inhoud = state.items.filter(i => i.kastId === k.id);
+      const n = inhoud.reduce((s, i) => s + i.aantal, 0);
+      if (!confirm(n ? `"${k.naam}" verwijderen, met de ${stuks(n)} erin?` : `"${k.naam}" verwijderen?`)) return;
+      for (const i of inhoud) await del('items', i.id);
       await del('kasten', k.id);
-      if (state.filter.kast === k.id) state.filter.kast = '';
-      load();
+      load(); toast('Kast verwijderd');
     });
-    li.append(bekijk, hernoem, weg);
+    weg.setAttribute('aria-label', 'Verwijderen');
+    li.append(open, hernoem, weg);
     return li;
-  }));
+  });
+  if (state.kasten.length > 1) {
+    const li = document.createElement('li');
+    li.className = 'all';
+    const open = btn('', 'open', () => go(ALLES));
+    open.innerHTML = `<b>Alle kasten samen</b><span>${esc(kastStats(state.items))}</span>`;
+    li.append(open);
+    rows.push(li);
+  }
+  $('#kast-list').replaceChildren(...rows);
+}
+
+function openSwitcher() {
+  const keuzes = [...state.kasten.map(k => [k.id, k.naam, state.items.filter(i => i.kastId === k.id)]),
+    ...(state.kasten.length > 1 ? [[ALLES, 'Alle kasten samen', state.items]] : [])];
+  $('#switch-list').replaceChildren(
+    ...keuzes.map(([id, naam, items]) => {
+      const b = btn('', (id === state.kast ? 'on' : '') + (id === ALLES ? ' all' : ''), () => { $('#switch-dialog').close(); go(id); });
+      b.innerHTML = `<span>${esc(naam)}</span><small>${stuks(items.reduce((s, i) => s + i.aantal, 0))}</small>`;
+      return b;
+    }),
+    btn('Kasten beheren / nieuwe kast', 'secondary', () => { $('#switch-dialog').close(); go(null); }),
+  );
+  $('#switch-dialog').showModal();
 }
 
 function btn(text, cls, onclick) {
@@ -183,23 +250,16 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2200);
 }
-function showView(name) {
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
-  document.querySelectorAll('.bottom [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-  window.scrollTo(0, 0);
-}
 
 /* ---------- Item formulier ---------- */
 function openItem(item) {
   state.editing = item || null;
   const lc = state.lastChoices;
+  const kastId = state.kast !== ALLES ? state.kast : (localStorage.getItem('laatsteKast') || state.kasten[0]?.id || '');
   state.draft = item
     ? { ...item, labels: [...(item.labels || [])] }
-    : {
-      soort: '', maat: lc.maat || state.filter.maat || '', seizoen: lc.seizoen || '',
-      kastId: state.filter.kast && state.filter.kast !== '-' ? state.filter.kast : (lc.kastId || ''),
-      aantal: 1, labels: [], notitie: '', foto: null,
-    };
+    : { soort: '', maat: lc.maat || state.filter.maat || '', seizoen: lc.seizoen || '', kastId,
+        aantal: 1, labels: [], notitie: '', foto: null };
   $('#item-title').textContent = item ? 'Bewerken' : 'Toevoegen';
   $('#item-delete').hidden = !item;
   $('#item-save-next').hidden = !!item;
@@ -221,8 +281,7 @@ function fillForm() {
     d.maat = v;
   });
   chipGroup('#c-seizoen', SEIZOENEN, d.seizoen, v => d.seizoen = v);
-  $('#i-kast').replaceChildren(opt('', '— geen kast —', d.kastId), ...state.kasten.map(k => opt(k.id, k.naam, d.kastId)),
-    opt('__new', '+ Nieuwe kast…', ''));
+  $('#i-kast').replaceChildren(...state.kasten.map(k => opt(k.id, k.naam, d.kastId)), opt('__new', '+ Nieuwe kast…', ''));
   $('#i-aantal').value = d.aantal;
   $('#i-labels').value = d.labels.join(', ');
   $('#i-notitie').value = d.notitie || '';
@@ -270,7 +329,7 @@ function readForm() {
   d.aantal = Math.max(1, parseInt($('#i-aantal').value, 10) || 1);
   d.labels = $('#i-labels').value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
   d.notitie = $('#i-notitie').value.trim();
-  d.kastId = $('#i-kast').value === '__new' ? '' : $('#i-kast').value;
+  if ($('#i-kast').value !== '__new') d.kastId = $('#i-kast').value;
   return d;
 }
 
@@ -278,13 +337,24 @@ async function saveItem(next) {
   const d = readForm();
   if (!d.soort) return toast('Kies eerst een soort');
   if (!d.maat) return toast('Kies eerst een maat');
+  if (!state.kasten.some(k => k.id === d.kastId)) return toast('Kies eerst een kast');
   const item = { ...d, id: d.id || uid(), createdAt: d.createdAt || Date.now(), updatedAt: Date.now() };
   await put('items', item);
-  state.lastChoices = { maat: d.maat, seizoen: d.seizoen, kastId: d.kastId };
+  state.lastChoices = { maat: d.maat, seizoen: d.seizoen };
   localStorage.setItem('lastChoices', JSON.stringify(state.lastChoices));
+  const elders = state.kast !== ALLES && d.kastId !== state.kast;
   await load();
-  if (next) { openItem(null); toast('Opgeslagen ✓ — volgende'); }
-  else { $('#item-dialog').close(); toast('Opgeslagen ✓'); }
+  const msg = elders ? `Opgeslagen in ${kastNaam(d.kastId)} ✓` : 'Opgeslagen ✓';
+  if (next) { openItem(null); state.draft.kastId = d.kastId; fillForm(); toast(msg + ' — volgende'); }
+  else { $('#item-dialog').close(); toast(msg); }
+}
+
+async function nieuweKast(naam) {
+  const k = { id: uid(), naam: naam.trim() };
+  await put('kasten', k);
+  state.kasten.push(k);
+  state.kasten.sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
+  return k;
 }
 
 /* ---------- Backup ---------- */
@@ -295,7 +365,8 @@ async function exportBackup() {
   const data = JSON.stringify({ app: 'zolderkast', versie: 1, datum: new Date().toISOString(), kasten: state.kasten, items });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  a.download = `zolderkast-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const d = new Date();
+  a.download = `kasten-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   $('#backup-status').textContent = `Backup gemaakt: ${state.items.length} items, ${state.kasten.length} kasten.`;
@@ -305,7 +376,7 @@ async function importBackup(e) {
   if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    if (data.app !== 'zolderkast') throw new Error('Dit is geen Zolderkast-backup');
+    if (data.app !== 'zolderkast') throw new Error('Dit is geen backup van deze app');
     if (!confirm(`${data.items.length} items en ${data.kasten.length} kasten terugzetten? Items met hetzelfde id worden overschreven.`)) return;
     for (const k of data.kasten) await put('kasten', k);
     for (const i of data.items) {
@@ -319,7 +390,11 @@ async function importBackup(e) {
 }
 
 /* ---------- Koppelingen ---------- */
-document.querySelectorAll('.bottom [data-view]').forEach(b => b.onclick = () => showView(b.dataset.view));
+window.addEventListener('hashchange', route);
+$('#btn-back').onclick = () => go(null);
+$('#btn-switch').onclick = openSwitcher;
+$('#switch-dialog [data-close]').onclick = () => $('#switch-dialog').close();
+
 $('#btn-add').onclick = () => openItem(null);
 $('#item-close').onclick = () => $('#item-dialog').close();
 $('#item-form').onsubmit = e => { e.preventDefault(); saveItem(false); };
@@ -335,19 +410,13 @@ $('#aantal-min').onclick = () => $('#i-aantal').value = Math.max(1, (+$('#i-aant
 $('#aantal-plus').onclick = () => $('#i-aantal').value = (+$('#i-aantal').value || 0) + 1;
 $('#i-kast').onchange = async e => {
   if (e.target.value !== '__new') return;
-  const naam = prompt('Naam van de nieuwe kast');
   readForm();
-  if (naam?.trim()) {
-    const k = { id: uid(), naam: naam.trim() };
-    await put('kasten', k);
-    state.kasten.push(k); state.kasten.sort((a, b) => a.naam.localeCompare(b.naam));
-    state.draft.kastId = k.id;
-    renderKasten(); renderFilters();
-  }
+  const naam = prompt('Naam van de nieuwe kast');
+  if (naam?.trim()) state.draft.kastId = (await nieuweKast(naam)).id;
   fillForm();
 };
 
-for (const [sel, key] of [['#f-kast', 'kast'], ['#f-maat', 'maat'], ['#f-seizoen', 'seizoen'], ['#f-soort', 'soort']]) {
+for (const [sel, key] of [['#f-maat', 'maat'], ['#f-seizoen', 'seizoen'], ['#f-soort', 'soort']]) {
   $(sel).onchange = e => { state.filter[key] = e.target.value; render(); };
 }
 $('#f-search').oninput = e => { state.filter.q = e.target.value; renderSummary(); renderGrid(); };
@@ -356,9 +425,9 @@ $('#kast-form').onsubmit = async e => {
   e.preventDefault();
   const naam = $('#kast-name').value.trim();
   if (!naam) return;
-  await put('kasten', { id: uid(), naam });
+  const k = await nieuweKast(naam);
   $('#kast-name').value = '';
-  load(); toast('Kast toegevoegd');
+  go(k.id); toast('Kast aangemaakt');
 };
 
 $('#btn-backup').onclick = () => { $('#backup-status').textContent = ''; $('#backup-dialog').showModal(); };

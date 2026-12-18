@@ -1,4 +1,4 @@
-# Zolderkast
+# Kasten
 
 Een kleine web-app om bij te houden welke (kinder)kleding er op zolder ligt.
 
@@ -7,8 +7,8 @@ Een kleine web-app om bij te houden welke (kinder)kleding er op zolder ligt.
 - **Kasten**: maak er zoveel als je wilt, bv. per kind of per doos
 - **Labels** en een notitie voor de rest (#feestje, "vlekje op mouw", …)
 - **Overzicht per maat**: "Maat 86: 4 × broek, 2 × trui". Tik op een maat om alleen die te zien
-- Filteren op kast, maat, seizoen en soort, en zoeken op label of notitie. Items voor *hele jaar* tellen mee bij zomer én winter
-- **Opslaan + volgende** onthoudt maat, seizoen en kast, zodat je snel een hele doos kunt invoeren
+- Filteren op maat, seizoen en soort, en zoeken op label of notitie. Items voor *hele jaar* tellen mee bij zomer én winter
+- **Opslaan + volgende** onthoudt maat en seizoen, zodat je snel een hele doos kunt invoeren
 - **Backup** downloaden en terugzetten (ook om alles naar een ander apparaat te zetten)
 
 Alles wordt alleen op het apparaat zelf bewaard (IndexedDB in de browser); er is geen server of account.

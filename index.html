@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4efe8">
-  <title>Zolderkast</title>
+  <title>Kasten</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
@@ -12,45 +12,55 @@
 </head>
 <body>
   <header class="top">
-    <h1>Zolderkast</h1>
-    <button class="ghost" id="btn-backup" aria-label="Backup">Backup</button>
+    <div id="head-home" class="head-row">
+      <h1>Mijn kasten</h1>
+      <button class="ghost" id="btn-backup">Backup</button>
+    </div>
+    <div id="head-kast" class="head-row" hidden>
+      <button class="ghost back" id="btn-back" aria-label="Terug naar alle kasten">‹</button>
+      <button class="switch" id="btn-switch" aria-haspopup="dialog">
+        <span id="kast-title"></span><span class="caret" aria-hidden="true"></span>
+      </button>
+    </div>
   </header>
 
   <main>
-    <!-- OVERZICHT -->
-    <section id="view-overview" class="view active">
+    <!-- KASTEN (startscherm) -->
+    <section id="view-home" class="view active">
+      <ul id="kast-list" class="kast-list"></ul>
+      <p id="home-empty" class="empty" hidden>Maak eerst een kast aan, bijvoorbeeld een per kind of per doos.</p>
+      <form id="kast-form" class="inline-form">
+        <input id="kast-name" placeholder="Nieuwe kast, bv. 'Doos Noor'" required>
+        <button type="submit">Toevoegen</button>
+      </form>
+    </section>
+
+    <!-- INHOUD VAN EEN KAST -->
+    <section id="view-kast" class="view">
       <div class="filters">
         <input type="search" id="f-search" placeholder="Zoek op label of notitie…">
         <div class="filter-row">
-          <select id="f-kast"></select>
-          <select id="f-maat"></select>
-          <select id="f-seizoen"></select>
-          <select id="f-soort"></select>
+          <span class="sel"><select id="f-maat" aria-label="Maat"></select></span>
+          <span class="sel"><select id="f-seizoen" aria-label="Seizoen"></select></span>
+          <span class="sel"><select id="f-soort" aria-label="Soort"></select></span>
         </div>
       </div>
 
       <div id="summary"></div>
       <div id="grid" class="grid"></div>
       <p id="empty" class="empty" hidden>Nog niets gevonden. Tik op <b>+</b> om kleding toe te voegen.</p>
-    </section>
-
-    <!-- KASTEN -->
-    <section id="view-kasten" class="view">
-      <h2>Kasten</h2>
-      <p class="hint">Maak een kast per kind, per doos of per plek op zolder.</p>
-      <ul id="kast-list" class="kast-list"></ul>
-      <form id="kast-form" class="inline-form">
-        <input id="kast-name" placeholder="Nieuwe kast, bv. 'Doos Noor'" required>
-        <button type="submit">Toevoegen</button>
-      </form>
+      <button id="btn-add" class="fab" aria-label="Kleding toevoegen">+</button>
     </section>
   </main>
 
-  <nav class="bottom">
-    <button data-view="overview" class="active">Overzicht</button>
-    <button id="btn-add" class="add" aria-label="Kleding toevoegen">+</button>
-    <button data-view="kasten">Kasten</button>
-  </nav>
+  <!-- KAST WISSELEN -->
+  <dialog id="switch-dialog">
+    <div class="dialog-head">
+      <h2>Kies een kast</h2>
+      <button type="button" class="ghost" data-close aria-label="Sluiten">✕</button>
+    </div>
+    <div id="switch-list" class="switch-list"></div>
+  </dialog>
 
   <!-- ITEM FORMULIER -->
   <dialog id="item-dialog">
@@ -90,7 +100,7 @@
 
       <div class="two-col">
         <label>Kast
-          <select id="i-kast"></select>
+          <span class="sel"><select id="i-kast" required></select></span>
         </label>
         <label>Aantal
           <div class="stepper">
