@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4efe8">
+  <title>Zolderkast</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Zolderkast</h1>
+    <button class="ghost" id="btn-backup" aria-label="Backup">Backup</button>
+  </header>
+
+  <main>
+    <!-- OVERZICHT -->
+    <section id="view-overview" class="view active">
+      <div class="filters">
+        <input type="search" id="f-search" placeholder="Zoek op label of notitie…">
+        <div class="filter-row">
+          <select id="f-kast"></select>
+          <select id="f-maat"></select>
+          <select id="f-seizoen"></select>
+          <select id="f-soort"></select>
+        </div>
+      </div>
+
+      <div id="summary"></div>
+      <div id="grid" class="grid"></div>
+      <p id="empty" class="empty" hidden>Nog niets gevonden. Tik op <b>+</b> om kleding toe te voegen.</p>
+    </section>
+
+    <!-- KASTEN -->
+    <section id="view-kasten" class="view">
+      <h2>Kasten</h2>
+      <p class="hint">Maak een kast per kind, per doos of per plek op zolder.</p>
+      <ul id="kast-list" class="kast-list"></ul>
+      <form id="kast-form" class="inline-form">
+        <input id="kast-name" placeholder="Nieuwe kast, bv. 'Doos Noor'" required>
+        <button type="submit">Toevoegen</button>
+      </form>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button data-view="overview" class="active">Overzicht</button>
+    <button id="btn-add" class="add" aria-label="Kleding toevoegen">+</button>
+    <button data-view="kasten">Kasten</button>
+  </nav>
+
+  <!-- ITEM FORMULIER -->
+  <dialog id="item-dialog">
+    <form id="item-form" method="dialog">
+      <div class="dialog-head">
+        <h2 id="item-title">Toevoegen</h2>
+        <button type="button" class="ghost" id="item-close" aria-label="Sluiten">✕</button>
+      </div>
+
+      <div class="photo-box">
+        <img id="photo-preview" alt="" hidden>
+        <div id="photo-placeholder" class="photo-placeholder">Geen foto</div>
+      </div>
+      <div class="photo-buttons">
+        <label class="btn">📷 Foto maken
+          <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
+        </label>
+        <label class="btn secondary">🖼️ Kies foto
+          <input type="file" id="photo-file" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <fieldset>
+        <legend>Soort</legend>
+        <div class="chips" id="c-soort"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Maat</legend>
+        <div class="chips" id="c-maat"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Seizoen</legend>
+        <div class="chips" id="c-seizoen"></div>
+      </fieldset>
+
+      <div class="two-col">
+        <label>Kast
+          <select id="i-kast"></select>
+        </label>
+        <label>Aantal
+          <div class="stepper">
+            <button type="button" id="aantal-min">−</button>
+            <input type="number" id="i-aantal" min="1" value="1" inputmode="numeric">
+            <button type="button" id="aantal-plus">+</button>
+          </div>
+        </label>
+      </div>
+
+      <label>Labels <small>(met komma's, bv. "feestje, merk Hema")</small>
+        <input id="i-labels" placeholder="labels…">
+      </label>
+
+      <label>Notitie
+        <textarea id="i-notitie" rows="2" placeholder="bv. vlekje op mouw"></textarea>
+      </label>
+
+      <div class="dialog-actions">
+        <button type="button" class="danger" id="item-delete" hidden>Verwijderen</button>
+        <span class="spacer"></span>
+        <button type="button" class="secondary" id="item-save-next">Opslaan + volgende</button>
+        <button type="submit" id="item-save">Opslaan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- BACKUP -->
+  <dialog id="backup-dialog">
+    <div class="dialog-head">
+      <h2>Backup</h2>
+      <button type="button" class="ghost" data-close aria-label="Sluiten">✕</button>
+    </div>
+    <p class="hint">Alles wordt alleen op dit apparaat bewaard. Maak af en toe een backup, of gebruik hem om alles naar een ander apparaat te zetten.</p>
+    <div class="stack">
+      <button id="btn-export">Backup downloaden</button>
+      <label class="btn secondary">Backup terugzetten
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </label>
+    </div>
+    <p id="backup-status" class="hint"></p>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

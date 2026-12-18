@@ -1,0 +1,14 @@
+{
+  "name": "Zolderkast",
+  "short_name": "Zolderkast",
+  "description": "Overzicht van (kinder)kleding op zolder, per maat, seizoen en kast.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4efe8",
+  "theme_color": "#f4efe8",
+  "lang": "nl",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
