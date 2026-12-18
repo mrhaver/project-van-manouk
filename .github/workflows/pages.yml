@@ -1,0 +1,32 @@
+name: Publiceer naar GitHub Pages
+
+on:
+  push:
+    branches: [claude/wonderful-gates-jjq3ih, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verzamel de app-bestanden
+        run: |
+          mkdir _site
+          cp index.html style.css app.js sw.js manifest.webmanifest icon.svg _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4
