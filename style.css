@@ -12,7 +12,7 @@
   --jaar: #9bbf8a;
   --radius: 14px;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
@@ -33,6 +33,12 @@ input, select, textarea {
   width: 100%; padding: .6em .75em; border: 1px solid var(--line);
   border-radius: 10px; background: var(--card);
 }
+select {
+  -webkit-appearance: none; appearance: none; padding-right: 2.2em;
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237a7268' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .8em center; background-size: .75em;
+}
 label { display: block; font-weight: 600; font-size: .9em; margin: .8em 0 0; }
 label > input, label > select, label > textarea, label > .stepper { margin-top: .3em; font-weight: 400; }
 small { font-weight: 400; color: var(--muted); }
@@ -52,8 +58,8 @@ main { padding: 1em; max-width: 900px; margin: 0 auto; }
 .view.active { display: block; }
 
 .filters { display: grid; gap: .5em; margin-bottom: 1em; }
-.filter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5em; }
-@media (max-width: 560px) { .filter-row { grid-template-columns: repeat(2, 1fr); } }
+.filter-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5em; }
+@media (max-width: 560px) { .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Samenvatting per maat */
 #summary { display: grid; gap: .6em; margin-bottom: 1.2em; }
@@ -135,7 +141,7 @@ legend { font-weight: 600; font-size: .9em; padding: 0; margin-bottom: .35em; }
 .photo-placeholder { color: var(--muted); }
 .photo-buttons { display: flex; gap: .5em; margin-top: .5em; }
 .photo-buttons .btn { flex: 1; font-size: .95em; }
-.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: .7em; }
+.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .7em; }
 .stepper { display: flex; gap: .3em; }
 .stepper input { text-align: center; }
 .stepper button { padding: .4em .9em; background: var(--soft); color: var(--ink); }

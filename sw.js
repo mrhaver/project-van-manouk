@@ -1,4 +1,4 @@
-const CACHE = 'zolderkast-v1';
+const CACHE = 'zolderkast-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
